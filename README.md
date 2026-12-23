@@ -4,6 +4,9 @@ Aplicativo nativo em SwiftUI para consultar o saldo e o histórico de refeiçõe
 
 A consulta é feita diretamente pelo iPhone no portal público do SIPAC (`si3.ufc.br`), sem servidor intermediário, sem dependências externas e compatível com instalação via sideload (sem jailbreak).
 
+## Capturas de tela
+![IMG_3924](https://github.com/user-attachments/assets/5f033152-2edd-4333-9c22-73afe1ea9fb1)
+
 ## Recursos
 
 - **Saldo em destaque**: exibe a quantidade de créditos disponíveis, o nome do titular, o cartão, a matrícula e o horário da última atualização.
