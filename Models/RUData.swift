@@ -30,17 +30,17 @@ enum RUServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .credenciaisVazias:
-            return "Informe o numero do cartao e a matricula para consultar."
+            return "Informe o número do cartão e a matrícula para consultar."
         case .urlInvalida:
-            return "Nao foi possivel montar a URL de consulta."
+            return "Não foi possível montar a URL de consulta."
         case .respostaInvalida:
-            return "Nao foi possivel interpretar a resposta do portal da UFC."
+            return "Não foi possível interpretar a resposta do portal da UFC."
         case .credenciaisInvalidas:
-            return "Nao foi possivel encontrar nenhum usuario associado a essas credenciais."
+            return "Não foi possível encontrar nenhum usuário associado a essas credenciais."
         case .servidorIndisponivel(let statusCode):
             return "O portal da UFC retornou erro HTTP \(statusCode). Tente novamente mais tarde."
         case .erroRede(let message):
-            return "Falha de conexao com o portal da UFC: \(message)"
+            return "Falha de conexão com o portal da UFC: \(message)"
         }
     }
 }

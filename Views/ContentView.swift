@@ -57,6 +57,7 @@ struct ContentView: View {
     @StateObject private var viewModel = RUViewModel()
     @State private var cartaoInput = ""
     @State private var matriculaInput = ""
+    @State private var showingCredentialsSheet = false
     @FocusState private var focusedField: Field?
 
     private enum Field {
@@ -75,14 +76,6 @@ struct ContentView: View {
         !viewModel.isLoading
     }
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateStyle = .short
-        formatter.timeStyle = .medium
-        return formatter
-    }()
-
     var body: some View {
         NavigationStack {
             List {
@@ -96,10 +89,8 @@ struct ContentView: View {
                     historySection(operations: data.historico)
                 }
 
-                credentialsSection
-
-                if hasSavedCredentials {
-                    actionsSection
+                if !hasSavedCredentials {
+                    credentialsSection
                 }
             }
             .navigationTitle("RU UFC")
@@ -108,6 +99,19 @@ struct ContentView: View {
                 await viewModel.consultar(cartao: savedCartao, matricula: savedMatricula)
             }
             .toolbar {
+                if hasSavedCredentials {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            cartaoInput = savedCartao
+                            matriculaInput = savedMatricula
+                            showingCredentialsSheet = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel("Credenciais do cartão")
+                    }
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         Task {
@@ -126,6 +130,9 @@ struct ContentView: View {
                     .disabled(!hasSavedCredentials || viewModel.isLoading)
                     .accessibilityLabel("Atualizar saldo")
                 }
+            }
+            .sheet(isPresented: $showingCredentialsSheet) {
+                credentialsSheet
             }
             .task {
                 cartaoInput = savedCartao
@@ -148,54 +155,61 @@ struct ContentView: View {
     private var statusSection: some View {
         if let data = viewModel.data {
             Section("Saldo atual") {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Creditos disponiveis")
-                        .font(.subheadline)
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(data.creditos)")
+                            .font(.system(size: 48, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(data.creditos > 0 ? Color.green : Color.red)
+
+                        Text(data.creditos == 1 ? "crédito disponível" : "créditos disponíveis")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(data.nome.localizedCapitalized)
+                            .font(.headline)
+
+                        HStack(spacing: 12) {
+                            Text("Cartão \(savedCartao)")
+                            Text("Matrícula \(savedMatricula)")
+                        }
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("\(data.creditos)")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(data.creditos > 0 ? Color.primary : Color.red)
+                    }
                 }
                 .padding(.vertical, 6)
 
-                LabeledContent("Titular", value: data.nome)
-                LabeledContent("Cartao") {
-                    Text(savedCartao)
+                LabeledContent("Última atualização") {
+                    Text(formatLastUpdated(data.atualizadoEm))
                         .monospacedDigit()
                 }
-                LabeledContent("Matricula") {
-                    Text(savedMatricula)
-                        .monospacedDigit()
-                }
-                LabeledContent("Ultima atualizacao") {
-                    Text(Self.dateFormatter.string(from: data.atualizadoEm))
-                        .monospacedDigit()
-                }
-            }
-        } else if viewModel.isLoading {
-            Section("Saldo atual") {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Consultando saldo no portal da UFC...")
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 8)
             }
         } else if !hasSavedCredentials {
             Section("Saldo atual") {
                 emptyStateView(
                     title: "Nenhuma credencial salva",
                     systemImage: "creditcard",
-                    description: "Preencha o numero do cartao e a matricula abaixo para consultar seu saldo."
+                    description: "Preencha o número do cartão e a matrícula abaixo para consultar seu saldo."
                 )
+            }
+        } else if viewModel.isLoading {
+            Section("Saldo atual") {
+                Text("Consultando saldo no portal da UFC...")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
             }
         } else if viewModel.errorMessage == nil {
             Section("Saldo atual") {
                 emptyStateView(
                     title: "Aguardando consulta",
                     systemImage: "arrow.clockwise",
-                    description: "Toque em Atualizar saldo para consultar os dados do cartao."
+                    description: "Toque no botão de atualização acima ou arraste para baixo para consultar."
                 )
             }
         }
@@ -215,31 +229,56 @@ struct ContentView: View {
     }
 
     private func historySection(operations: [RUOperation]) -> some View {
-        Section("Historico recente") {
+        Section("Histórico recente") {
             ForEach(operations) { operation in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(operation.tipo.isEmpty ? "Operacao" : operation.tipo)
-                            .font(.headline)
-                        Spacer()
-                        Text(operation.data)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
+                let display = OperationDisplay(operation: operation)
+
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(display.color.opacity(0.15))
+                            .frame(width: 36, height: 36)
+                        Image(systemName: display.icon)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(display.color)
                     }
-                    if !operation.detalhes.isEmpty {
-                        Text(operation.detalhes)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(display.title)
+                                .font(.body.weight(.medium))
+
+                            Spacer()
+
+                            if let badge = display.creditDeltaText {
+                                Text(badge)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.green)
+                                    .monospacedDigit()
+                            }
+                        }
+
+                        HStack(spacing: 6) {
+                            Text(display.formattedDate)
+                                .monospacedDigit()
+
+                            if let balanceInfo = display.secondaryInfo {
+                                Text("·")
+                                Text(balanceInfo)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 3)
             }
         }
     }
 
     private var credentialsSection: some View {
-        Section("Credenciais do cartao") {
+        Section("Credenciais do cartão") {
             LabeledContent {
                 TextField("Ex: 0000000000", text: $cartaoInput)
                     .keyboardType(.numberPad)
@@ -247,8 +286,8 @@ struct ContentView: View {
                     .monospacedDigit()
                     .focused($focusedField, equals: .cartao)
             } label: {
-                Text("Cartao")
-                    .frame(minWidth: 80, alignment: .leading)
+                Text("Número do cartão")
+                    .frame(minWidth: 120, alignment: .leading)
             }
 
             LabeledContent {
@@ -258,44 +297,38 @@ struct ContentView: View {
                     .monospacedDigit()
                     .focused($focusedField, equals: .matricula)
             } label: {
-                Text("Matricula")
-                    .frame(minWidth: 80, alignment: .leading)
+                Text("Matrícula")
+                    .frame(minWidth: 120, alignment: .leading)
             }
 
             Button {
                 salvarEConsultar()
             } label: {
-                HStack {
-                    Text("Salvar e consultar")
-                    Spacer()
-                    if viewModel.isLoading {
-                        ProgressView()
-                    }
-                }
+                Text("Salvar e consultar")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
             }
+            .buttonStyle(.borderedProminent)
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
             .disabled(!canSubmitCredentials)
         }
     }
 
-    private var actionsSection: some View {
-        Section {
-            Button {
-                Task {
-                    await viewModel.consultar(cartao: savedCartao, matricula: savedMatricula)
-                }
-            } label: {
-                HStack {
-                    Text("Atualizar saldo")
-                    Spacer()
-                    if viewModel.isLoading {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                            .foregroundStyle(.secondary)
+    private var credentialsSheet: some View {
+        NavigationStack {
+            Form {
+                credentialsSection
+            }
+            .navigationTitle("Credenciais")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") {
+                        showingCredentialsSheet = false
                     }
                 }
             }
-            .disabled(viewModel.isLoading)
         }
     }
 
@@ -333,9 +366,124 @@ struct ContentView: View {
         matriculaInput = matriculaLimpa
         savedCartao = cartaoLimpo
         savedMatricula = matriculaLimpa
+        showingCredentialsSheet = false
 
         Task {
             await viewModel.consultar(cartao: cartaoLimpo, matricula: matriculaLimpa)
         }
+    }
+
+    private func formatLastUpdated(_ date: Date) -> String {
+        let timeFormatter = DateFormatter()
+        timeFormatter.locale = Locale(identifier: "pt_BR")
+        timeFormatter.dateFormat = "HH:mm"
+        let timeString = timeFormatter.string(from: date)
+
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return "Hoje às \(timeString)"
+        } else if calendar.isDateInYesterday(date) {
+            return "Ontem às \(timeString)"
+        } else {
+            let dayFormatter = DateFormatter()
+            dayFormatter.locale = Locale(identifier: "pt_BR")
+            dayFormatter.dateFormat = "dd/MM"
+            return "\(dayFormatter.string(from: date)) às \(timeString)"
+        }
+    }
+}
+
+private struct OperationDisplay {
+    let title: String
+    let icon: String
+    let color: Color
+    let creditDeltaText: String?
+    let formattedDate: String
+    let secondaryInfo: String?
+
+    init(operation: RUOperation) {
+        let normalizedType = operation.tipo.folding(
+            options: [.diacriticInsensitive, .caseInsensitive],
+            locale: Locale(identifier: "pt_BR")
+        )
+        let normalizedDetails = operation.detalhes.folding(
+            options: [.diacriticInsensitive, .caseInsensitive],
+            locale: Locale(identifier: "pt_BR")
+        )
+
+        if normalizedType.contains("compra") || normalizedDetails.contains("qtd. creditos") {
+            self.title = "Compra de créditos"
+            self.icon = "plus.circle.fill"
+            self.color = .green
+            self.creditDeltaText = Self.extractCreditDelta(from: operation.detalhes)
+        } else if normalizedDetails.contains("almoco") || normalizedType.contains("almoco") {
+            self.title = "Almoço"
+            self.icon = "fork.knife"
+            self.color = .orange
+            self.creditDeltaText = nil
+        } else if normalizedDetails.contains("jantar") || normalizedType.contains("jantar") {
+            self.title = "Jantar"
+            self.icon = "moon.stars.fill"
+            self.color = .indigo
+            self.creditDeltaText = nil
+        } else {
+            self.title = operation.tipo.isEmpty ? "Operação" : operation.tipo
+            self.icon = "creditcard.fill"
+            self.color = .blue
+            self.creditDeltaText = nil
+        }
+
+        self.formattedDate = Self.formatOperationDate(operation.data)
+        self.secondaryInfo = Self.extractBalanceInfo(from: operation.detalhes)
+    }
+
+    private static func extractCreditDelta(from details: String) -> String? {
+        guard let regex = try? NSRegularExpression(
+            pattern: "(?i)cr[eé]ditos?:\\s*(\\d+)",
+            options: []
+        ) else {
+            return nil
+        }
+        let range = NSRange(details.startIndex..<details.endIndex, in: details)
+        guard let match = regex.firstMatch(in: details, options: [], range: range),
+              match.numberOfRanges > 1,
+              let valueRange = Range(match.range(at: 1), in: details),
+              let quantity = Int(details[valueRange]) else {
+            return nil
+        }
+        let suffix = quantity == 1 ? "crédito" : "créditos"
+        return "+\(quantity) \(suffix)"
+    }
+
+    private static func extractBalanceInfo(from details: String) -> String? {
+        let lines = details
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        if let qtdLine = lines.first(where: { $0.localizedCaseInsensitiveContains("Qtd. Antes") }) {
+            return qtdLine
+        }
+        return nil
+    }
+
+    private static func formatOperationDate(_ raw: String) -> String {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let inputFormats = ["dd/MM/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm"]
+
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "pt_BR")
+
+        for format in inputFormats {
+            parser.dateFormat = format
+            if let date = parser.date(from: cleaned) {
+                let output = DateFormatter()
+                output.locale = Locale(identifier: "pt_BR")
+                output.dateFormat = "dd/MM 'às' HH:mm"
+                return output.string(from: date)
+            }
+        }
+
+        return cleaned
     }
 }
