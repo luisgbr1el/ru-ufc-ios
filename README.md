@@ -5,7 +5,7 @@ Aplicativo nativo em SwiftUI para consultar o saldo e o histórico de refeiçõe
 A consulta é feita diretamente pelo iPhone no portal público do SIPAC (`si3.ufc.br`), sem servidor intermediário, sem dependências externas e compatível com instalação via sideload (sem jailbreak).
 
 ## Capturas de tela
-![IMG_3924](https://github.com/user-attachments/assets/5f033152-2edd-4333-9c22-73afe1ea9fb1)
+<img width="250" alt="IMG_3924" src="https://github.com/user-attachments/assets/bd5b3596-e883-49fa-a900-6b37e0e264cc" />
 
 ## Recursos
 
