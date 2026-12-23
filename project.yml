@@ -1,4 +1,4 @@
-name: RU UFC
+name: RUUFC
 options:
   deploymentTarget:
     iOS: "16.0"
