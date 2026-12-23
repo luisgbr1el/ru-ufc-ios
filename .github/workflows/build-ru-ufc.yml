@@ -1,15 +1,16 @@
 name: Build RU UFC IPA
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: macos-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Install XcodeGen
         run: |
@@ -20,7 +21,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned iOS app
+      - name: Build RUUFC
         run: |
           xcodebuild \
             -project RUUFC.xcodeproj \
@@ -31,7 +32,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             build
 
       - name: Package IPA
@@ -39,9 +40,9 @@ jobs:
           rm -rf Payload RUUFC.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/RUUFC.app Payload/
-          zip -qry RUUFC.ipa Payload
+          zip -r -y RUUFC.ipa Payload
 
-      - name: Upload IPA artifact
+      - name: Upload RUUFC.ipa
         uses: actions/upload-artifact@v4
         with:
           name: RUUFC-ipa
